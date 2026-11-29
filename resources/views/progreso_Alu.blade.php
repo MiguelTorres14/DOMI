@@ -10,13 +10,42 @@
 @section('content')
 
     @php
-        $materiasConsultadas = \App\Models\Subject::where('school_id', Auth::user()->school_id)->count();
-        $temasEstudiados = \App\Models\TopicProgress::where('user_id', Auth::id())->whereIn('status', ['completed', 'unlocked'])->count();
-        $cuestionariosCompletados = Auth::user()->attempts()->where('passed', true)->count();
-        $totalTemasEnSistema = \App\Models\Topic::whereHas('unit.subject', function($q) {
-            $q->where('school_id', Auth::user()->school_id);
-        })->count();
-        $cuestionariosPendientes = $totalTemasEnSistema - $cuestionariosCompletados;
+        $user = Auth::user();
+
+        $materiasAlumno = $user->career
+            ? $user->career->subjects()
+                ->wherePivot('semester', '<=', $user->semester)
+                ->with('units.topics')
+                ->get()
+            : collect();
+
+        $materiasIds = $materiasAlumno->pluck('id');
+
+        $temasAlumnoIds = $materiasAlumno->flatMap(function ($materia) {
+            return $materia->units->flatMap->topics;
+        })->pluck('id')->unique();
+
+        $temasCompletadosIds = \App\Models\TopicProgress::where('user_id', $user->id)
+            ->where('status', 'completed')
+            ->whereIn('topic_id', $temasAlumnoIds)
+            ->pluck('topic_id')
+            ->unique();
+
+        // Materias donde el alumno ya inició o completó al menos un tema
+        $materiasConsultadas = \App\Models\TopicProgress::where('user_id', $user->id)
+            ->whereIn('topic_id', $temasAlumnoIds)
+            ->whereIn('status', ['completed', 'unlocked'])
+            ->with('topic.unit')
+            ->get()
+            ->pluck('topic.unit.subject_id')
+            ->filter()
+            ->unique()
+            ->count();
+
+        $temasEstudiados = $temasCompletadosIds->count();
+        $cuestionariosCompletados = $temasCompletadosIds->count();
+        $totalTemasEnSistema = $temasAlumnoIds->count();
+        $cuestionariosPendientes = max(0, $totalTemasEnSistema - $cuestionariosCompletados);
     @endphp
 
     <div class="section-header">
@@ -53,7 +82,7 @@
             <div class="stat-icon icon-yellow">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             </div>
-            <h3 class="stat-value">{{ $cuestionariosPendientes > 0 ? $cuestionariosPendientes : 0 }}</h3>
+            <h3 class="stat-value">{{ $cuestionariosPendientes }}</h3>
             <p class="stat-label">Cuestionarios pendientes</p>
         </div>
     </div>
@@ -71,17 +100,17 @@
     <div class="course-progress-container">
         <h3>Avance por materia</h3>
 
-        @foreach(\App\Models\Subject::where('school_id', Auth::user()->school_id)->get() as $materia)
+        @forelse($materiasAlumno as $materia)
             @php
-                $totalTemas = 0;
-                foreach($materia->units as $unidad) {
-                    $totalTemas += $unidad->topics->count();
-                }
-                $temasCompletados = \App\Models\TopicProgress::where('user_id', Auth::id())
+                $idsTemasMateria = $materia->units->flatMap->topics->pluck('id')->unique();
+                $totalTemas = $idsTemasMateria->count();
+
+                $temasCompletados = \App\Models\TopicProgress::where('user_id', $user->id)
                     ->where('status', 'completed')
-                    ->whereHas('topic.unit', function($q) use ($materia) {
-                        $q->where('subject_id', $materia->id);
-                    })->count();
+                    ->whereIn('topic_id', $idsTemasMateria)
+                    ->distinct('topic_id')
+                    ->count('topic_id');
+
                 $porcentaje = $totalTemas > 0 ? round(($temasCompletados / $totalTemas) * 100) : 0;
             @endphp
 
@@ -97,7 +126,9 @@
                     <div class="progress-bar-fill bg-blue" style="width: {{ $porcentaje }}%;"></div>
                 </div>
             </div>
-        @endforeach
+        @empty
+            <p>No tienes materias asignadas para tu carrera y semestre actual.</p>
+        @endforelse
     </div>
 
 @endsection
@@ -107,8 +138,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const ctx = document.getElementById('rendimientoChart').getContext('2d');
-            
-            // Variables de PHP a JS
+
             const fechas = @json($fechas);
             const puntajes = @json($puntajes);
 
@@ -124,15 +154,15 @@
                         borderWidth: 3,
                         pointBackgroundColor: '#1e3a8a',
                         fill: true,
-                        tension: 0.4 // Curva suave
+                        tension: 0.4
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     scales: {
-                        y: { 
-                            beginAtZero: true, 
+                        y: {
+                            beginAtZero: true,
                             max: 100,
                             ticks: { callback: function(value) { return value + '%' } }
                         }

@@ -10,10 +10,28 @@
 @section('content')
 
     @php
-        // Calculamos los datos reales del alumno
-        $aprobados = Auth::user()->attempts()->where('passed', true)->count();
-        $altaCalificacion = Auth::user()->attempts()->where('passed', true)->where('score', '>=', 80)->count();
+        $user = Auth::user();
+        $puntosActuales = $user->points ?? 0;
+        $aprobados = $user->attempts()->where('passed', true)->count();
+        $altaCalificacion = $user->attempts()->where('passed', true)->where('score', '>=', 80)->count();
+        $canjeadasIds = $user->rewards()->pluck('rewards.id')->toArray();
+
+        $proximaRecompensa = $recompensas->sortBy('cost_points')->first(function ($r) use ($puntosActuales) {
+            return $r->cost_points > $puntosActuales;
+        }) ?? $recompensas->sortBy('cost_points')->first();
     @endphp
+
+    @if(session('success'))
+        <div style="background: #dcfce7; color: #166534; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: 600;">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div style="background: #fee2e2; color: #991b1b; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: 600;">
+            {{ session('error') }}
+        </div>
+    @endif
 
     <!-- Banner principal -->
     <section class="rewards-banner">
@@ -25,9 +43,10 @@
                 </svg>
                 ¡Tu esfuerzo tiene recompensa!
             </h1>
-            <p>Aprende, practica y supera tus cuestionarios para desbloquear beneficios por dedicación.</p>
+            <p>Aprueba tus exámenes para acumular puntos y canjéalos por recompensas de tu escuela.</p>
 
             <div class="rewards-badges">
+                <span class="rewards-badge">{{ $puntosActuales }} puntos disponibles</span>
                 <span class="rewards-badge">{{ $aprobados }} cuestionarios completados</span>
                 <span class="rewards-badge">{{ $altaCalificacion }} con puntaje ≥80%</span>
             </div>
@@ -42,100 +61,107 @@
     </section>
 
     <!-- Progreso hacia la próxima recompensa -->
-    <section class="next-reward-card">
-        <h3>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
-                <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>
-                <line x1="6" y1="2" x2="6" y2="4"/>
-                <line x1="10" y1="2" x2="10" y2="4"/>
-                <line x1="14" y1="2" x2="14" y2="4"/>
-            </svg>
-            Progreso hacia tu próxima recompensa
-        </h3>
+    @if($proximaRecompensa)
+        @php
+            $costoObjetivo = max(1, (int) $proximaRecompensa->cost_points);
+            $porcentajeProgreso = min(100, round(($puntosActuales / $costoObjetivo) * 100));
+            $faltantes = max(0, $costoObjetivo - $puntosActuales);
+        @endphp
+        <section class="next-reward-card">
+            <h3>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="6"/>
+                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
+                </svg>
+                Progreso hacia tu próxima recompensa
+            </h3>
 
-        <p class="next-reward-text">Descuento en Cafetería: necesitas 3 cuestionario(s) más con ≥80% de aciertos</p>
+            <p class="next-reward-text">
+                @if($faltantes > 0)
+                    <strong>{{ $proximaRecompensa->name }}</strong>: te faltan <strong>{{ $faltantes }} puntos</strong> para canjearla.
+                @else
+                    ¡Ya tienes los puntos necesarios para canjear <strong>{{ $proximaRecompensa->name }}</strong>!
+                @endif
+            </p>
 
-        <div class="reward-progress-bg">
-            <div class="reward-progress-fill" style="width: {{ $altaCalificacion >= 3 ? 100 : ($altaCalificacion / 3) * 100 }}%;"></div>
-        </div>
+            <div class="reward-progress-bg">
+                <div class="reward-progress-fill" style="width: {{ $porcentajeProgreso }}%;"></div>
+            </div>
 
-        <div class="reward-progress-labels">
-            <span>{{ $altaCalificacion }}/3 cuestionarios con ≥80%</span>
-            <strong>{{ $altaCalificacion >= 3 ? 100 : round(($altaCalificacion / 3) * 100) }}%</strong>
-        </div>
-    </section>
+            <div class="reward-progress-labels">
+                <span>{{ $puntosActuales }} / {{ $costoObjetivo }} pts</span>
+                <strong>{{ $porcentajeProgreso }}%</strong>
+            </div>
+        </section>
+    @endif
 
-    <!-- Cuadrícula de recompensas -->
+    <!-- Cuadrícula de recompensas de la escuela -->
     <section class="rewards-grid">
+        @forelse($recompensas as $recompensa)
+            @php
+                $puedeCanjear = $puntosActuales >= $recompensa->cost_points && $recompensa->stock > 0;
+                $yaCanjeada = in_array($recompensa->id, $canjeadasIds);
+            @endphp
 
-        <!-- Recompensa 1: Descuento en Cafetería -->
-        <article class="reward-card">
-            <div class="reward-card-top">
-                <div class="reward-icon">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
-                        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>
-                        <line x1="6" y1="2" x2="6" y2="4"/>
-                        <line x1="10" y1="2" x2="10" y2="4"/>
-                        <line x1="14" y1="2" x2="14" y2="4"/>
-                    </svg>
+            <article class="reward-card">
+                <div class="reward-card-top">
+                    <div class="reward-icon">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 12 20 22 4 22 4 12"/>
+                            <rect x="2" y="7" width="20" height="5"/>
+                            <line x1="12" y1="22" x2="12" y2="7"/>
+                            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+                            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                        </svg>
+                    </div>
+                    <div class="reward-info">
+                        <div class="reward-title-row">
+                            <h4>{{ $recompensa->name }}</h4>
+                            @if($puedeCanjear)
+                                <span class="reward-status unlocked" style="background: #dcfce7; color: #15803d;">Disponible</span>
+                            @elseif($yaCanjeada)
+                                <span class="reward-status unlocked" style="background: #dbeafe; color: #1d4ed8;">Canjeada</span>
+                            @else
+                                <span class="reward-status locked">Bloqueado</span>
+                            @endif
+                        </div>
+                        <p>{{ $recompensa->description ?? 'Recompensa disponible para alumnos de tu escuela.' }}</p>
+                    </div>
                 </div>
-                <div class="reward-info">
-                    <div class="reward-title-row">
-                        <h4>Descuento en Cafetería</h4>
-                        @if($altaCalificacion >= 3)
-                            <span class="reward-status unlocked" style="background: #dcfce7; color: #15803d;">Disponible</span>
+
+                <div class="reward-value">
+                    <span class="value-big text-orange">{{ $recompensa->cost_points }} pts</span>
+                    <span class="value-small">Stock: {{ $recompensa->stock }}</span>
+                </div>
+
+                <p class="reward-meta">
+                    <strong>Requisito:</strong> Contar con al menos {{ $recompensa->cost_points }} puntos acumulados
+                </p>
+
+                @if($puedeCanjear)
+                    <form action="{{ url('/alumno/recompensas/canjear/' . $recompensa->id) }}" method="POST" onsubmit="return confirm('¿Deseas canjear {{ addslashes($recompensa->name) }} por {{ $recompensa->cost_points }} puntos?');">
+                        @csrf
+                        <button type="submit" class="reward-btn unlocked" style="background: #2563eb; width: 100%; cursor: pointer;">
+                            Canjear recompensa
+                        </button>
+                    </form>
+                @else
+                    <button type="button" class="reward-btn" disabled>
+                        @if($recompensa->stock <= 0)
+                            Recompensa agotada
                         @else
-                            <span class="reward-status locked">Bloqueado</span>
+                            Te faltan {{ $recompensa->cost_points - $puntosActuales }} puntos
                         @endif
-                    </div>
-                    <p>10% de descuento en cualquier compra de la cafetería institucional</p>
-                </div>
+                    </button>
+                @endif
+            </article>
+        @empty
+            <div class="reward-card" style="grid-column: 1 / -1; text-align: center; padding: 32px;">
+                <p style="margin: 0; color: #64748b;">
+                    Por el momento no hay recompensas activas en tu escuela.
+                </p>
             </div>
-
-            <div class="reward-value">
-                <span class="value-big text-orange">10% OFF</span>
-                <span class="value-small">en la cafetería</span>
-            </div>
-
-            <p class="reward-meta"><strong>Requisito:</strong> Obtener ≥80% en 3 cuestionarios de DOMI</p>
-
-            @if($altaCalificacion >= 3)
-                <button type="button" class="reward-btn unlocked" style="background: #2563eb;">Canjear recompensa</button>
-            @else
-                <button type="button" class="reward-btn" disabled>Completa más cuestionarios para desbloquear</button>
-            @endif
-        </article>
-
-        <!-- Recompensa 2: Décima Adicional -->
-        <article class="reward-card">
-            <div class="reward-card-top">
-                <div class="reward-icon">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                    </svg>
-                </div>
-                <div class="reward-info">
-                    <div class="reward-title-row">
-                        <h4>Décima Adicional</h4>
-                        <span class="reward-status locked">Bloqueado</span>
-                    </div>
-                    <p>Posible décima adicional en Fundamentos de Programación, sujeta a autorización docente</p>
-                </div>
-            </div>
-
-            <div class="reward-value">
-                <span class="value-big text-purple">+0.1 pts</span>
-                <span class="value-small">en la materia</span>
-            </div>
-
-            <p class="reward-meta"><strong>Requisito:</strong> ≥85% en ambos cuestionarios de Fundamentos de Programación</p>
-            <p class="reward-meta"><strong>Docente:</strong> Dr. Roberto Sánchez Vargas</p>
-
-            <button type="button" class="reward-btn" disabled>Completa los cuestionarios para desbloquear</button>
-        </article>
-
+        @endforelse
     </section>
 
 @endsection

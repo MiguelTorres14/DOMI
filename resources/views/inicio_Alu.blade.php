@@ -13,17 +13,37 @@
 
 @section('content')
 
+@php
+    $user = Auth::user();
+
+    $temasAlumnoIds = $user->career
+        ? $user->career->subjects()
+            ->wherePivot('semester', '<=', $user->semester)
+            ->with('units.topics')
+            ->get()
+            ->flatMap(fn($m) => $m->units->flatMap->topics)
+            ->pluck('id')
+            ->unique()
+        : collect();
+
+    $cuestionariosCompletados = \App\Models\TopicProgress::where('user_id', $user->id)
+        ->where('status', 'completed')
+        ->whereIn('topic_id', $temasAlumnoIds)
+        ->distinct('topic_id')
+        ->count('topic_id');
+@endphp
+
 <!-- Banner de bienvenida -->
 <section class="welcome-banner">
     <div class="banner-text">
-        <h1>Bienvenido, {{ Auth::user()->name }}</h1>
+        <h1>Bienvenido, {{ $user->name }}</h1>
         <p>Tu espacio de aprendizaje personalizado. Consulta tus materias, estudia con materiales organizados por semestre, practica con cuestionarios y obtén recompensas por tu esfuerzo.</p>
-        <p>Tu racha actual es de {{ Auth::user()->streak }} días. Tienes {{ Auth::user()->points }} puntos.</p>
+        <p>Tu racha actual es de {{ $user->streak }} días. Tienes {{ $user->points }} puntos.</p>
 
         <div class="banner-badges">
-            <span class="badge">{{ Auth::user()->school->name ?? 'Ingeniería en Sistemas Computacionales' }}</span>
-            <span class="badge">{{ Auth::user()->semester }}° Semestre</span>
-            <span class="badge">{{ Auth::user()->attempts()->count() }} cuestionarios completados</span>
+            <span class="badge">{{ $user->career->name ?? ($user->school->name ?? 'Ingeniería en Sistemas Computacionales') }}</span>
+            <span class="badge">{{ $user->semester }}° Semestre</span>
+            <span class="badge">{{ $cuestionariosCompletados }} cuestionarios completados</span>
         </div>
     </div>
 
@@ -87,7 +107,6 @@
             </div>
             <h4>Mis recompensas</h4>
             <p>Responde cuestionarios y descubre los beneficios por tu dedicación</p>
-            <!-- Corregí esta ruta que estaba en # -->
             <a href="{{ url('/alumno/recompensas') }}" class="card-btn btn-outline-pink">Ver recompensas</a>
         </div>
 

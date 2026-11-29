@@ -14,26 +14,28 @@ class TopicController extends Controller
 {
     public function store(Request $request, $unit_id)
     {
-        $request->validate(['name' => 'required|string|max:255']);
-        
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'points_reward' => 'nullable|integer|min:0|max:10000'
+        ]);
+
         $unidad = Unit::findOrFail($unit_id);
-        
+
         $tema = Topic::create([
             'unit_id' => $unit_id,
             'name' => $request->name,
             'order' => Topic::where('unit_id', $unit_id)->count() + 1,
-            'points_reward' => 20 // Puntos por defecto
+            'points_reward' => $request->input('points_reward', 20)
         ]);
 
-        // Lógica: Desbloquear este tema para todos los alumnos existentes
-        // (Para que no tengan que empezar de cero si ya están en el sistema)
+        // Desbloquear este tema para todos los alumnos existentes
         $alumnos = User::where('role', 'student')->get();
         foreach ($alumnos as $alumno) {
             TopicProgress::firstOrCreate([
                 'user_id' => $alumno->id,
                 'topic_id' => $tema->id,
             ], [
-                'status' => 'unlocked', // O 'locked' si quieres que lo desbloqueen secuencialmente
+                'status' => 'unlocked',
                 'stars' => 0,
                 'best_score' => 0
             ]);
@@ -42,11 +44,27 @@ class TopicController extends Controller
         return back()->with('success', 'Tema agregado correctamente.');
     }
 
-        public function destroy($id)
+    public function updatePoints(Request $request, $id)
+    {
+        $request->validate([
+            'points_reward' => 'required|integer|min:0|max:10000'
+        ]);
+
+        $tema = Topic::findOrFail($id);
+        if ($tema->unit->subject->school_id !== Auth::user()->school_id) abort(403);
+
+        $tema->update([
+            'points_reward' => $request->points_reward
+        ]);
+
+        return back()->with('success', 'Puntos del examen actualizados.');
+    }
+
+    public function destroy($id)
     {
         $tema = Topic::findOrFail($id);
         if ($tema->unit->subject->school_id !== Auth::user()->school_id) abort(403);
-        
+
         $tema->delete();
         return back()->with('success', 'Tema eliminado correctamente.');
     }

@@ -430,7 +430,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/alumno/recompensas', function () {
 
-        $recompensas = Reward::where('stock', '>', 0)->get();
+        $recompensas = Reward::where('school_id', Auth::user()->school_id)
+            ->where('stock', '>', 0)
+            ->get();
 
         return view('recompensas_Alu', compact('recompensas'));
 
@@ -441,7 +443,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         $user = Auth::user();
 
-        $recompensa = Reward::findOrFail($id);
+        $recompensa = Reward::where('school_id', $user->school_id)
+            ->findOrFail($id);
 
         if ($user->points < $recompensa->cost_points) {
             return back()->with('error', 'No tienes suficientes puntos.');
@@ -531,8 +534,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                 $progreso->update([
                     'status' => 'completed',
-                    'stars' => 3,
-                    'best_score' => $porcentaje
+                    'stars' => max($progreso->stars ?? 0, 3),
+                    'best_score' => max($progreso->best_score ?? 0, $porcentaje)
                 ]);
 
             } else {
@@ -571,9 +574,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
                 if ($siguienteProgreso) {
 
-                    $siguienteProgreso->update([
-                        'status' => 'unlocked'
-                    ]);
+                    if ($siguienteProgreso->status !== 'completed') {
+                        $siguienteProgreso->update([
+                            'status' => 'unlocked'
+                        ]);
+                    }
 
                 } else {
 
@@ -669,6 +674,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/unidad/{unit_id}/tema', [\App\Http\Controllers\Admin\TopicController::class, 'store'])
         ->name('admin.topics.store');
 
+    Route::patch('/temas/{id}/puntos', [\App\Http\Controllers\Admin\TopicController::class, 'updatePoints'])
+        ->name('admin.topics.update-points');
+
     Route::delete('/temas/{id}', [\App\Http\Controllers\Admin\TopicController::class, 'destroy'])
         ->name('admin.topics.destroy');
 
@@ -689,6 +697,17 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         return back()->with('success', 'Pregunta eliminada correctamente.');
 
     })->name('admin.questions.destroy');
+
+
+    // RECOMPENSAS
+    Route::get('/recompensas', [\App\Http\Controllers\Admin\RewardController::class, 'index'])
+        ->name('admin.recompensas.index');
+
+    Route::post('/recompensas', [\App\Http\Controllers\Admin\RewardController::class, 'store'])
+        ->name('admin.recompensas.store');
+
+    Route::delete('/recompensas/{id}', [\App\Http\Controllers\Admin\RewardController::class, 'destroy'])
+        ->name('admin.recompensas.destroy');
 
 
     // ALUMNOS
