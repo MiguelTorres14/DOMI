@@ -10,11 +10,11 @@ class RewardSeeder extends Seeder
     public function run(): void
     {
         Reward::create([
-            'name' => 'Recarga de Corazones',
-            'description' => 'Recupera tus 5 vidas al instante.',
+            'name' => 'Insignia de Estrella',
+            'description' => 'Presume tu primera insignia de esfuerzo en tu perfil.',
             'cost_points' => 50,
             'stock' => 100,
-            'type' => 'powerup'
+            'type' => 'badge'
         ]);
 
         Reward::create([

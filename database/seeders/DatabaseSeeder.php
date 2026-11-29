@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         // El orden es crucial para que no fallen las llaves foráneas
         $this->call([
             SchoolSeeder::class,
+            IttolucaContentSeeder::class,
             UserSeeder::class,
             RewardSeeder::class,
         ]);

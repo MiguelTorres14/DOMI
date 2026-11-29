@@ -257,3 +257,128 @@ body {
     .nav-item { justify-content: center; padding: 14px; }
     .greeting { display: none; }
 }
+
+
+/* ===== Menú de perfil ===== */
+
+.profile-wrapper {
+    position: relative;
+}
+
+.profile-pill {
+    font-family: inherit;
+    border: none;
+    cursor: pointer;
+}
+
+.profile-pill:hover {
+    background: #e8edf7;
+}
+
+.profile-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 250px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .15);
+    overflow: hidden;
+    z-index: 100;
+}
+
+.profile-menu[hidden] {
+    display: none;
+}
+
+.profile-menu-header {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 16px;
+}
+
+.profile-menu-header strong {
+    font-size: 13px;
+    color: var(--text);
+}
+
+.profile-menu-header span {
+    font-size: 11px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.profile-menu-divider {
+    height: 1px;
+    background: #e2e8f0;
+}
+
+.profile-menu form {
+    margin: 0;
+}
+
+.profile-menu-item {
+    display: block;
+    width: 100%;
+    padding: 12px 16px;
+    border: none;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .2s;
+}
+
+.profile-menu-item:hover {
+    background: #f1f5f9;
+}
+
+.logout-item {
+    color: #dc2626;
+}
+
+/* ===== Ajustes del panel de notificaciones ===== */
+
+.notif-mark-read:disabled {
+    color: #94a3b8;
+    cursor: default;
+}
+
+.notif-item {
+    transition: background .2s;
+}
+
+.notif-item:not(.unread):hover {
+    background: #f8fafc;
+}
+
+/* ===== Adaptación móvil ===== */
+
+@media (max-width: 600px) {
+    .topbar {
+        padding: 0 16px;
+    }
+
+    .topbar-actions {
+        gap: 8px;
+    }
+
+    .notif-panel {
+        position: fixed;
+        top: 72px;
+        right: 12px;
+        width: min(340px, calc(100vw - 24px));
+    }
+
+    .profile-menu {
+        position: fixed;
+        top: 72px;
+        right: 12px;
+        width: min(250px, calc(100vw - 24px));
+    }
+}

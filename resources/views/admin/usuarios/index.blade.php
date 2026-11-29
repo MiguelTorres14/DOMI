@@ -33,18 +33,7 @@
                             </span>
                         </td>
                         <td style="padding: 15px; text-align: right; display: flex; justify-content: flex-end; gap: 10px;">
-                            
-                            <!-- Formulario para cambiar semestre -->
-                            <form action="{{ route('admin.usuarios.update-semester', $alumno->id) }}" method="POST" style="display: flex; gap: 5px;">
-                                @csrf
-                                @method('PUT')
-                                <select name="semester" style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1;">
-                                    @for($i = 1; $i <= 12; $i++)
-                                        <option value="{{ $i }}" {{ $alumno->semester == $i ? 'selected' : '' }}>{{ $i }}°</option>
-                                    @endfor
-                                </select>
-                                <button type="submit" style="background: #f59e0b; color: white; padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">Cambiar</button>
-                            </form>
+                        
 
                             <!-- BOTÓN DE ELIMINAR ALUMNO (Opcional, pero útil) -->
                             <form action="{{ route('admin.usuarios.destroy', $alumno->id) }}" method="POST" onsubmit="return confirm('¿Eliminar a este alumno? Ya no podrá acceder.');">

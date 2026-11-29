@@ -24,4 +24,6 @@ class Subject extends Model
     public function school() {
         return $this->belongsTo(School::class);
     }
+
+    public function careers() { return $this->belongsToMany(Career::class)->withPivot('semester')->withTimestamps(); }
 }
