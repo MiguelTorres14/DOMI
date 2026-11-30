@@ -91,7 +91,7 @@
                                         <span class="tag-type pdf">Tema</span>
                                     </div>
                                 </div>
-                                <a href="#" class="btn-download">Ver</a>
+                                <a href="#" class="btn-download js-open-chat" data-topic-id="{{ $tema->id }}" data-topic-name="{{ $tema->name }}">Ver</a>
                             </div>
                         @endforeach
 
@@ -225,15 +225,17 @@
                                         <span class="badge-level" style="background: #f1f5f9; color: #64748b;">Bloqueado</span>
                                     @endif
                                 </div>
-                                <p>{{ $tema->questions->count() }} preguntas</p>
+                                <p>Cuestionario de 5 preguntas generado con IA</p>
                             </div>
                             
-                            @if($estado === 'unlocked')
-                                <a href="{{ url('/alumno/examen/' . $tema->id) }}" class="btn-primary-blue quiz-btn">&gt; Comenzar</a>
-                            @elseif($estado === 'completed')
-                                <a href="{{ url('/alumno/examen/' . $tema->id) }}" class="btn-primary-blue quiz-btn" style="background: #10b981;">&gt; Repetir</a>
-                            @else
+                            @if($estado === 'locked')
                                 <button class="btn-secondary quiz-btn" disabled>&gt; Bloqueado</button>
+                            @else
+                                <button type="button" class="btn-primary-blue quiz-btn js-open-quiz"
+                                        data-topic-id="{{ $tema->id }}" data-topic-name="{{ $tema->name }}"
+                                        @if($estado === 'completed') style="background: #10b981;" @endif>
+                                    &gt; {{ $estado === 'completed' ? 'Repetir' : 'Comenzar' }}
+                                </button>
                             @endif
                         </div>
                     @endforeach
@@ -262,4 +264,5 @@
             }
         });
     </script>
+@include('partials.topic_ai_modal')
 @endsection

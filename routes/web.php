@@ -19,6 +19,7 @@ use App\Models\Reward;
 use App\Models\School;
 use App\Models\Career;
 use App\Models\StudentFile;
+use App\Http\Controllers\TopicAiController;
 
 use Carbon\Carbon;
 
@@ -602,6 +603,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
             );
 
     });
+
+
+    // ======================================
+    // IA POR TEMA (chat y cuestionario)
+    // ======================================
+
+    Route::post('/alumno/tema/{topic_id}/chat', [TopicAiController::class, 'chat'])
+        ->middleware('throttle:20,1');
+
+    Route::post('/alumno/tema/{topic_id}/cuestionario', [TopicAiController::class, 'generateQuiz'])
+        ->middleware('throttle:5,1');
+
+    Route::post('/alumno/tema/{topic_id}/cuestionario/enviar', [TopicAiController::class, 'submitQuiz'])
+        ->middleware('throttle:10,1');
 
 
     // ======================================
